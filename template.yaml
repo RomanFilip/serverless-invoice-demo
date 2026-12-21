@@ -1,0 +1,151 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  PDF invoice Lambda demonstration - synchronous invocation keeps the runtime
+  architecture limited to one function and CloudWatch observability.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+Transform: AWS::Serverless-2016-10-31
+
+Parameters:
+  ColdStartEpoch:
+    Type: String
+    Default: '1'
+    Description: >-
+      Bump this value to force every warm execution environment to be replaced,
+      which guarantees that the next invocation is a cold start. Lambda gives no
+      way to ask for a cold start directly, so the demo changes the function
+      configuration instead.
+    AllowedPattern: '[A-Za-z0-9._-]{1,32}'
+
+Resources:
+  InvoiceLogGroup:
+    Type: AWS::Logs::LogGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Created before the function so demo logs have bounded retention.
+        must:
+          - Name must match the function's configured CloudWatch log group.
+    Properties:
+      LogGroupName: /aws/lambda/invoice-pdf-generator
+      RetentionInDays: 7
+
+  InvoiceExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Allows the function to write only its own CloudWatch log streams.
+        must:
+          - Keep permissions limited to log stream creation and event writes.
+          - Scope log actions to the invoice function's log group.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: WriteInvoiceLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub
+                  - 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${LogGroupName}:log-stream:*'
+                  - LogGroupName: !Ref InvoiceLogGroup
+
+  InvoiceFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Returns a generated invoice PDF directly to the local demo client.
+        must:
+          - Keep the function name stable for the client's direct Invoke call.
+          - Use only the dedicated logging role; no application service permissions.
+    Properties:
+      FunctionName: invoice-pdf-generator
+      CodeUri: src/
+      Handler: handler.lambda_handler
+      Runtime: python3.14
+      MemorySize: 512
+      Timeout: 15
+      Role: !GetAtt InvoiceExecutionRole.Arn
+      Environment:
+        Variables:
+          COLD_START_EPOCH: !Ref ColdStartEpoch
+      LoggingConfig:
+        LogFormat: Text
+        LogGroup: !Ref InvoiceLogGroup
+
+  InvoiceDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Shows invocation volume, failures, latency, concurrency and throttling during the burst demo.
+        must:
+          - Every widget must read the invoice function's metrics in eu-north-1.
+    Properties:
+      DashboardName: !Sub '${AWS::StackName}-invoice-pdf'
+      DashboardBody: !Sub |
+        {
+          "start": "-PT30M",
+          "periodOverride": "inherit",
+          "widgets": [
+            {
+              "type": "metric", "x": 0, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "Invocations", "region": "${AWS::Region}",
+                "metrics": [["AWS/Lambda", "Invocations", "FunctionName", "${InvoiceFunction}"]],
+                "period": 60, "stat": "Sum", "view": "timeSeries"
+              }
+            },
+            {
+              "type": "metric", "x": 12, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "Errors", "region": "${AWS::Region}",
+                "metrics": [["AWS/Lambda", "Errors", "FunctionName", "${InvoiceFunction}"]],
+                "period": 60, "stat": "Sum", "view": "timeSeries"
+              }
+            },
+            {
+              "type": "metric", "x": 0, "y": 6, "width": 12, "height": 6,
+              "properties": {
+                "title": "Duration (ms) - average and maximum", "region": "${AWS::Region}",
+                "metrics": [
+                  ["AWS/Lambda", "Duration", "FunctionName", "${InvoiceFunction}", {"stat": "Average", "label": "Average"}],
+                  ["...", {"stat": "Maximum", "label": "Maximum (shows cold starts)"}]
+                ],
+                "period": 60, "view": "timeSeries"
+              }
+            },
+            {
+              "type": "metric", "x": 12, "y": 6, "width": 12, "height": 6,
+              "properties": {
+                "title": "Concurrent executions", "region": "${AWS::Region}",
+                "metrics": [["AWS/Lambda", "ConcurrentExecutions", "FunctionName", "${InvoiceFunction}"]],
+                "period": 60, "stat": "Maximum", "view": "timeSeries"
+              }
+            },
+            {
+              "type": "metric", "x": 0, "y": 12, "width": 12, "height": 6,
+              "properties": {
+                "title": "Throttles", "region": "${AWS::Region}",
+                "metrics": [["AWS/Lambda", "Throttles", "FunctionName", "${InvoiceFunction}"]],
+                "period": 60, "stat": "Sum", "view": "timeSeries"
+              }
+            }
+          ]
+        }
+
+Outputs:
+  InvoiceFunctionName:
+    Description: Name used by the local client for synchronous Lambda Invoke.
+    Value: !Ref InvoiceFunction
+  InvoiceDashboardName:
+    Description: Global CloudWatch dashboard name for the demonstration.
+    Value: !Ref InvoiceDashboard
