@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice PDF demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #17211c;
+      background: #f2f5f1;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 12% 0%, #dceee3 0, transparent 36rem),
+        #f2f5f1;
+    }
+
+    .shell { width: min(100% - 32px, 860px); margin: 0 auto; padding: 40px 0 56px; }
+
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand-mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border-radius: 13px;
+      background: #173f30;
+      color: #fff;
+      font-size: 19px;
+      font-weight: 750;
+    }
+
+    .brand-name { font-size: 14px; font-weight: 700; letter-spacing: .01em; }
+    .brand-caption { margin-top: 3px; color: #718078; font-size: 12px; }
+
+    .local-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #dce6dd;
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #fbfdfb;
+      color: #466454;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .local-dot { width: 7px; height: 7px; border-radius: 50%; background: #37a66b; }
+
+    .intro { margin: 0 0 22px; }
+    .eyebrow { margin: 0 0 9px; color: #39795b; font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(30px, 5vw, 42px); letter-spacing: -.045em; line-height: 1.08; }
+    .intro-copy { max-width: 590px; margin: 12px 0 0; color: #647169; font-size: 15px; line-height: 1.6; }
+
+    .layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, .8fr); gap: 18px; align-items: start; }
+
+    .card {
+      border: 1px solid #e1e8e1;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .93);
+      box-shadow: 0 14px 40px rgba(36, 59, 45, .055);
+    }
+
+    .form-card { padding: 25px; }
+    .card-title { margin: 0; font-size: 17px; font-weight: 740; letter-spacing: -.02em; }
+    .card-subtitle { margin: 5px 0 21px; color: #7a857e; font-size: 13px; line-height: 1.5; }
+
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+    .field-full { grid-column: 1 / -1; }
+    label { color: #414e46; font-size: 12px; font-weight: 680; }
+
+    input {
+      width: 100%;
+      min-height: 43px;
+      border: 1px solid #dce4dc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none;
+      background: #fff;
+      color: #1d2b23;
+      font: inherit;
+      font-size: 14px;
+    }
+
+    input:focus { border-color: #4b9a6b; box-shadow: 0 0 0 3px rgba(75, 154, 107, .14); }
+
+    .items-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 25px 0 11px; }
+    .items-heading h2 { margin: 0; font-size: 13px; font-weight: 720; }
+    .items-heading span { color: #879189; font-size: 11px; }
+
+    .item-row { display: grid; grid-template-columns: minmax(0, 1fr) 82px; gap: 14px; align-items: center; border-top: 1px solid #edf0ed; padding: 13px 0; }
+    .item-name { font-size: 13px; font-weight: 660; }
+    .item-price { margin-top: 4px; color: #7b867e; font-size: 12px; }
+    .quantity-label { color: #718078; font-size: 11px; }
+    .quantity-input { min-height: 38px; text-align: center; }
+
+    .submit-button {
+      display: flex;
+      width: 100%;
+      min-height: 47px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 21px;
+      border: 0;
+      border-radius: 11px;
+      background: #1d563c;
+      color: white;
+      cursor: pointer;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      transition: background .15s ease, transform .15s ease;
+    }
+
+    .submit-button:hover { background: #174630; }
+    .submit-button:active { transform: translateY(1px); }
+    .submit-button:disabled { cursor: wait; opacity: .72; }
+
+    .status { min-height: 22px; margin: 12px 0 0; color: #647169; font-size: 12px; line-height: 1.5; }
+    .status[data-kind="error"] { color: #a33c37; }
+    .status[data-kind="success"] { color: #267248; }
+
+    .side-card { padding: 21px; }
+    .side-card h2 { margin: 0 0 14px; font-size: 14px; font-weight: 730; }
+    .flow { display: grid; gap: 0; }
+    .flow-step { position: relative; display: grid; grid-template-columns: 29px 1fr; gap: 11px; padding-bottom: 17px; }
+    .flow-step:last-child { padding-bottom: 0; }
+    .flow-step:not(:last-child)::after { position: absolute; top: 27px; left: 13px; width: 1px; height: calc(100% - 27px); background: #dce6dd; content: ""; }
+    .step-number { z-index: 1; display: grid; width: 27px; height: 27px; place-items: center; border: 1px solid #dce7df; border-radius: 9px; background: #f7faf7; color: #33724f; font-size: 11px; font-weight: 750; }
+    .step-title { margin: 2px 0 3px; font-size: 12px; font-weight: 700; }
+    .step-copy { margin: 0; color: #7c877f; font-size: 11px; line-height: 1.5; }
+
+    .note { margin: 20px 0 0; border-radius: 11px; padding: 12px; background: #f4f8f4; color: #65746a; font-size: 11px; line-height: 1.55; }
+    .note strong { color: #3d5947; }
+    footer { margin-top: 17px; color: #879189; font-size: 11px; text-align: center; }
+
+    /* Execution-environment panel: the part that makes the demo visible. */
+    .runs-card { margin-top: 18px; padding: 21px 25px 25px; }
+    .runs-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .runs-head h2 { margin: 0; font-size: 17px; font-weight: 740; letter-spacing: -.02em; }
+    .runs-hint { margin: 5px 0 0; color: #7a857e; font-size: 13px; line-height: 1.5; }
+
+    .tally { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
+    .tally-item { border: 1px solid #e3eae3; border-radius: 10px; padding: 8px 12px; background: #fbfdfb; }
+    .tally-value { font-size: 17px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .tally-label { margin-top: 2px; color: #7f8a82; font-size: 10px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+
+    .tally-throttled { color: #d32f2f; }
+
+    .runs { display: grid; gap: 7px; margin-top: 14px; max-height: 340px; overflow-y: auto; }
+    .runs:empty::after { display: block; padding: 18px 0; color: #9aa49d; font-size: 12px; content: "No invocations yet."; }
+
+    .run {
+      display: grid;
+      grid-template-columns: 7px minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      border: 1px solid #e6ece6;
+      border-radius: 11px;
+      padding: 10px 13px 10px 0;
+      background: #fff;
+      overflow: hidden;
+      animation: run-in .22s ease;
+    }
+
+    @keyframes run-in { from { opacity: 0; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { .run { animation: none; } }
+
+    .run-stripe { align-self: stretch; background: var(--instance-color, #ccc); }
+    .run-main { min-width: 0; }
+    .run-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .run-instance { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; color: #22312a; }
+    .run-detail { color: #7c877f; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .run-detail b { color: #3d5947; font-weight: 700; }
+
+    .badge { border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 760; letter-spacing: .07em; text-transform: uppercase; }
+    .badge-cold { background: #fdeceb; color: #a8392f; }
+    .badge-warm { background: #e6f4ec; color: #22734a; }
+    .badge-fail { background: #f3f0e6; color: #8a6a26; }
+
+    .run-link { border-radius: 8px; padding: 6px 10px; background: #f3f7f3; color: #2c6347; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+    .run-link:hover { background: #e7efe8; }
+
+    .button-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+    .burst-button {
+      display: flex;
+      min-height: 47px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 21px;
+      border: 1px solid #cddcd2;
+      border-radius: 11px;
+      background: #fff;
+      color: #1d563c;
+      cursor: pointer;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .burst-button:hover { background: #f4f8f5; }
+    .burst-button:disabled { cursor: wait; opacity: .6; }
+
+    /* Concurrency chart. */
+    .chart-card { margin-top: 18px; padding: 21px 25px 25px; }
+    .chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .chart-head h2 { margin: 0; font-size: 17px; font-weight: 740; letter-spacing: -.02em; }
+    .chart-head h3 { margin: 0; font-size: 14px; font-weight: 740; }
+    .chart-peak { font-size: 19px; font-weight: 750; color: #2a78d6; font-variant-numeric: tabular-nums; }
+
+    .chart-svg { display: block; width: 100%; max-width: 100%; height: auto; margin: 14px 0; }
+    .chart-empty { text-align: center; padding: 48px 0; color: #9aa49d; font-size: 14px; }
+
+    .chart-legend { display: flex; gap: 18px; flex-wrap: wrap; margin: 12px 0 0; }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .legend-color { display: inline-block; width: 14px; height: 2px; }
+
+    .chart-table { margin-top: 14px; width: 100%; }
+    .chart-table summary { cursor: pointer; color: #39795b; font-size: 12px; font-weight: 650; user-select: none; }
+    .chart-table summary:hover { text-decoration: underline; }
+    .chart-table table { width: 100%; margin-top: 9px; border-collapse: collapse; font-size: 12px; }
+    .chart-table thead { background: #f7faf7; border-bottom: 1px solid #dce6dd; }
+    .chart-table th { padding: 8px 10px; text-align: left; font-weight: 650; color: #414e46; }
+    .chart-table td { padding: 7px 10px; border-bottom: 1px solid #edf0ed; font-variant-numeric: tabular-nums; }
+
+    .burst-size { display: flex; align-items: center; gap: 6px; margin-top: 21px; }
+    .burst-size label { display: flex; align-items: center; gap: 5px; min-height: 24px; cursor: pointer; font-size: 13px; font-weight: 650; user-select: none; }
+    .burst-size input[type="radio"] { width: 18px; height: 18px; cursor: pointer; }
+    .burst-size span { color: #7a857e; font-size: 12px; }
+
+    @media (max-width: 700px) {
+      .shell { padding-top: 24px; }
+      .layout { grid-template-columns: 1fr; }
+      .side-card { order: 2; }
+    }
+
+    @media (max-width: 460px) {
+      .form-card { padding: 19px; }
+      .field-grid { grid-template-columns: 1fr; }
+      .field-full { grid-column: auto; }
+      .brand-caption { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand" aria-label="Serverless invoice demo">
+        <div class="brand-mark" aria-hidden="true">i</div>
+        <div>
+          <div class="brand-name">Serverless Lab</div>
+          <div class="brand-caption">Invoice PDF demonstration</div>
+        </div>
+      </div>
+      <div class="local-pill"><span class="local-dot" aria-hidden="true"></span> Local demo</div>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">Lambda in action</p>
+      <h1 id="page-title">Generate an invoice</h1>
+      <p class="intro-copy">Fill in a few details and send them to AWS Lambda. The function validates the invoice, calculates VAT, and returns a downloadable PDF.</p>
+    </section>
+
+    <div class="layout">
+      <section class="card form-card" aria-labelledby="form-title">
+        <h2 class="card-title" id="form-title">Invoice details</h2>
+        <p class="card-subtitle">Use fictional customer information for this demonstration.</p>
+
+        <form id="invoice-form">
+          <div class="field-grid">
+            <div class="field field-full">
+              <label for="customer-name">Customer name</label>
+              <input id="customer-name" name="customer_name" type="text" maxlength="80" value="University Demo Customer" autocomplete="organization" required>
+            </div>
+            <div class="field field-full">
+              <label for="issue-date">Issue date</label>
+              <input id="issue-date" name="issue_date" type="date" required>
+            </div>
+          </div>
+
+          <div class="items-heading">
+            <h2>Services</h2>
+            <span>Prices are set in Lambda</span>
+          </div>
+
+          <div class="item-row">
+            <div>
+              <div class="item-name">Consultation</div>
+              <div class="item-price">EUR 30.00 per unit</div>
+            </div>
+            <label class="quantity-label" for="consultation-quantity">Quantity
+              <input class="quantity-input" id="consultation-quantity" type="number" min="0" max="100" step="1" value="2" inputmode="numeric">
+            </label>
+          </div>
+
+          <div class="item-row">
+            <div>
+              <div class="item-name">Data analysis report</div>
+              <div class="item-price">EUR 50.50 per unit</div>
+            </div>
+            <label class="quantity-label" for="analysis-quantity">Quantity
+              <input class="quantity-input" id="analysis-quantity" type="number" min="0" max="100" step="1" value="1" inputmode="numeric">
+            </label>
+          </div>
+
+          <div class="button-row">
+            <button class="submit-button" id="submit-button" type="submit">
+              <span id="submit-label">Generate PDF with Lambda</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button class="burst-button" id="burst-button" type="button" aria-label="Send parallel invocations">Burst</button>
+          </div>
+          <div class="burst-size">
+            <span>Burst size:</span>
+            <label><input type="radio" name="burst-size" value="10" checked> 10</label>
+            <label><input type="radio" name="burst-size" value="25"> 25</label>
+            <label><input type="radio" name="burst-size" value="50"> 50</label>
+          </div>
+          <p class="status" id="status" role="status" aria-live="polite">One click creates one Lambda invocation.</p>
+        </form>
+      </section>
+
+      <aside class="card side-card" aria-labelledby="flow-title">
+        <h2 id="flow-title">What happens next</h2>
+        <div class="flow">
+          <div class="flow-step">
+            <div class="step-number">1</div>
+            <div><p class="step-title">Submit invoice details</p><p class="step-copy">The browser sends the form to your local demo server.</p></div>
+          </div>
+          <div class="flow-step">
+            <div class="step-number">2</div>
+            <div><p class="step-title">Lambda processes the request</p><p class="step-copy">Python invokes the deployed function with boto3.</p></div>
+          </div>
+          <div class="flow-step">
+            <div class="step-number">3</div>
+            <div><p class="step-title">Download the PDF</p><p class="step-copy">The generated invoice returns through the local server.</p></div>
+          </div>
+        </div>
+        <p class="note"><strong>Watch the effect:</strong> the colour of each row below is the execution environment that served it. Same colour means the same container was reused; a new colour means AWS had to create one.</p>
+      </aside>
+    </div>
+
+    <section class="card runs-card" aria-labelledby="runs-title">
+      <div class="runs-head">
+        <div>
+          <h2 id="runs-title">Execution environments</h2>
+          <p class="runs-hint">A cold start pays for creating the environment. A warm invocation reuses it.</p>
+        </div>
+        <div class="tally">
+          <div class="tally-item"><div class="tally-value" id="tally-total">0</div><div class="tally-label">Invocations</div></div>
+          <div class="tally-item"><div class="tally-value" id="tally-instances">0</div><div class="tally-label">Environments</div></div>
+          <div class="tally-item"><div class="tally-value" id="tally-cold">0</div><div class="tally-label">Cold starts</div></div>
+          <div class="tally-item"><div class="tally-value" id="tally-cost">$0.0000</div><div class="tally-label">Estimated cost</div></div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3 id="chart-title">Concurrent invocations</h3>
+          <div><span class="chart-peak" id="chart-peak">—</span></div>
+        </div>
+        <div id="chart-container">
+        </div>
+        <div class="chart-legend" id="chart-legend"></div>
+        <details class="chart-table">
+          <summary>Show as table</summary>
+          <table id="chart-data-table"><thead><tr><th>Time</th><th>Concurrency</th><th>p95 duration</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <div class="runs" id="runs" aria-live="polite"></div>
+    </section>
+
+    <footer>This local page uses your configured AWS credentials. No credentials are sent to the browser.</footer>
+  </main>
+
+  <script>
+    const form = document.querySelector("#invoice-form");
+    const status = document.querySelector("#status");
+    const submitButton = document.querySelector("#submit-button");
+    const submitLabel = document.querySelector("#submit-label");
+    const burstButton = document.querySelector("#burst-button");
+    const issueDate = document.querySelector("#issue-date");
+    const runs = document.querySelector("#runs");
+    const tally = {
+      total: document.querySelector("#tally-total"),
+      instances: document.querySelector("#tally-instances"),
+      cold: document.querySelector("#tally-cold"),
+      cost: document.querySelector("#tally-cost"),
+    };
+    const chartContainer = document.querySelector("#chart-container");
+    const chartPeak = document.querySelector("#chart-peak");
+    const chartLegend = document.querySelector("#chart-legend");
+    const chartDataTable = document.querySelector("#chart-data-table tbody");
+
+    const CHART_EMPTY_TEXT = "Run a burst to see concurrency over time. Measured as round-trip time from this browser, so it includes the local server and the network.";
+
+    const seenInstances = new Map();
+    let totalRuns = 0;
+    let coldRuns = 0;
+    let chartEpoch = null;
+    const spans = [];
+    let redrawScheduled = false;
+
+    /* AWS Lambda pricing (eu-north-1): $16.67 per GB-second, $0.20 per million requests */
+    const PRICE_PER_MS_GB = 0.0000166667 / 1000;
+    const PRICE_PER_INVOCATION = 0.20 / 1_000_000;
+    const MEMORY_GB = 0.5;
+
+    let totalCost = 0;
+    let successfulDurations = [];
+    let throttleCount = 0;
+
+    const now = new Date();
+    issueDate.value = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+    renderChart();
+
+    function percentile(values, p) {
+      const sorted = values.slice().sort((a, b) => a - b);
+      const index = Math.ceil((p / 100) * sorted.length) - 1;
+      return sorted[Math.max(0, index)];
+    }
+
+    /* A stable, well-spaced hue per execution environment, so the audience can
+       tell "same container" from "new container" at a glance. */
+    function instanceColour(instanceId) {
+      if (!seenInstances.has(instanceId)) {
+        seenInstances.set(instanceId, `hsl(${(seenInstances.size * 137.508) % 360} 62% 48%)`);
+      }
+      return seenInstances.get(instanceId);
+    }
+
+    /* Sweep-line algorithm to compute concurrency over time. */
+    function concurrencySeries(spans) {
+      if (spans.length === 0) return { points: [], peak: 0 };
+
+      /* Build events: +1 at start, -1 at end. Ties broken with -1 first. */
+      const events = [];
+      for (const span of spans) {
+        events.push({ t: span.startMs, delta: 1 });
+        events.push({ t: span.endMs, delta: -1 });
+      }
+      events.sort((a, b) => a.t !== b.t ? a.t - b.t : a.delta - b.delta);
+
+      /* Cumulative sweep. */
+      const points = [];
+      let current = 0;
+      let peak = 0;
+      for (const event of events) {
+        if (event.delta === 1) current += 1;
+        else current -= 1;
+        if (current > peak) peak = current;
+        points.push({ t: event.t, concurrency: current });
+      }
+
+      return { points, peak };
+    }
+
+    function showChartEmptyState() {
+      chartContainer.textContent = "";
+      const empty = document.createElement("div");
+      empty.className = "chart-empty";
+      empty.textContent = CHART_EMPTY_TEXT;
+      chartContainer.append(empty);
+    }
+
+    /* Render the concurrency chart. */
+    function renderChart() {
+      const series = concurrencySeries(spans);
+      chartPeak.textContent = spans.length === 0 ? "—" : series.peak;
+
+      if (series.peak === 0) {
+        showChartEmptyState();
+        chartLegend.textContent = "";
+        chartDataTable.textContent = "";
+        return;
+      }
+
+      const maxT = Math.max(...spans.map(s => s.endMs));
+      const timeSpan = maxT > 0 ? maxT : 1;
+
+      /* Dimensions. */
+      const width = 640;
+      const height = 240;
+      const margin = { top: 12, right: 12, bottom: 50, left: 40 };
+      const plotWidth = width - margin.left - margin.right;
+      const plotHeight = height - margin.top - margin.bottom - 10;
+      const coldRailHeight = 10;
+
+      /* Scale functions. */
+      const xScale = t => margin.left + (t / timeSpan) * plotWidth;
+      const yScale = concurrency => margin.top + (1 - concurrency / (series.peak * 1.1)) * plotHeight;
+
+      /* Build SVG. */
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "chart-svg");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", `Concurrent invocations: peak ${series.peak}`);
+
+      /* Background. */
+      const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      bg.setAttribute("width", width);
+      bg.setAttribute("height", height);
+      bg.setAttribute("fill", "#fff");
+      svg.append(bg);
+
+      /* Y-axis gridlines and labels. */
+      const ySteps = Math.min(4, Math.ceil(series.peak / 5));
+      for (let i = 0; i <= ySteps; i++) {
+        const val = Math.round((series.peak / ySteps) * i);
+        const y = yScale(val);
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", margin.left);
+        line.setAttribute("y1", y);
+        line.setAttribute("x2", width - margin.right);
+        line.setAttribute("y2", y);
+        line.setAttribute("stroke", "#e1e8e1");
+        line.setAttribute("stroke-width", "1");
+        svg.append(line);
+
+        const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        label.setAttribute("x", margin.left - 8);
+        label.setAttribute("y", y);
+        label.setAttribute("text-anchor", "end");
+        label.setAttribute("dominant-baseline", "middle");
+        label.setAttribute("font-size", "11");
+        label.setAttribute("fill", "#7a857e");
+        label.setAttribute("font-variant-numeric", "tabular-nums");
+        label.textContent = String(val);
+        svg.append(label);
+      }
+
+      /* X-axis gridlines and labels (time in seconds). */
+      const xSteps = Math.min(5, Math.ceil(timeSpan / 500));
+      for (let i = 0; i <= xSteps; i++) {
+        const t = (timeSpan / xSteps) * i;
+        const x = xScale(t);
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", x);
+        line.setAttribute("y1", margin.top);
+        line.setAttribute("x2", x);
+        line.setAttribute("y2", height - margin.bottom + 10);
+        line.setAttribute("stroke", "#e1e8e1");
+        line.setAttribute("stroke-width", "1");
+        svg.append(line);
+
+        const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        label.setAttribute("x", x);
+        label.setAttribute("y", height - 8);
+        label.setAttribute("text-anchor", "middle");
+        label.setAttribute("font-size", "11");
+        label.setAttribute("fill", "#7a857e");
+        label.setAttribute("font-variant-numeric", "tabular-nums");
+        label.textContent = `${(t / 1000).toFixed(1)} s`;
+        svg.append(label);
+      }
+
+      /* Build step path for concurrency area. */
+      if (series.points.length > 0) {
+        /* Step outline: concurrency is constant between two events, so the
+           value is held flat until the next one rather than sloped towards it. */
+        const steps = [`M ${xScale(series.points[0].t)} ${yScale(0)}`];
+        for (let i = 0; i < series.points.length; i++) {
+          const point = series.points[i];
+          const y = yScale(point.concurrency);
+          steps.push(`L ${xScale(point.t)} ${y}`);
+          if (i < series.points.length - 1) {
+            steps.push(`L ${xScale(series.points[i + 1].t)} ${y}`);
+          }
+        }
+        const lastX = xScale(series.points[series.points.length - 1].t);
+
+        /* The fill closes down to the baseline; the stroke must not, or it
+           would draw a 2px line along the x-axis. */
+        const fill = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        fill.setAttribute("d", `${steps.join(" ")} L ${lastX} ${yScale(0)} Z`);
+        fill.setAttribute("fill", "#2a78d6");
+        fill.setAttribute("fill-opacity", "0.18");
+        svg.append(fill);
+
+        const stroke = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        stroke.setAttribute("d", steps.join(" "));
+        stroke.setAttribute("stroke", "#2a78d6");
+        stroke.setAttribute("stroke-width", "2");
+        stroke.setAttribute("stroke-linejoin", "round");
+        stroke.setAttribute("fill", "none");
+        svg.append(stroke);
+      }
+
+      /* Cold-start rail. */
+      const coldStarts = spans.filter(s => s.cold).map(s => s.startMs);
+      if (coldStarts.length > 0) {
+        const railY = height - margin.bottom + 3;
+        for (const t of coldStarts) {
+          const x = xScale(t);
+          const mark = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          mark.setAttribute("x", x - 1.5);
+          mark.setAttribute("y", railY);
+          mark.setAttribute("width", "3");
+          mark.setAttribute("height", coldRailHeight);
+          mark.setAttribute("fill", "#eb6834");
+          svg.append(mark);
+        }
+      }
+
+      /* Axes. */
+      const xAxis = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      xAxis.setAttribute("x1", margin.left);
+      xAxis.setAttribute("y1", yScale(0));
+      xAxis.setAttribute("x2", width - margin.right);
+      xAxis.setAttribute("y2", yScale(0));
+      xAxis.setAttribute("stroke", "#a8b1a6");
+      xAxis.setAttribute("stroke-width", "1");
+      svg.append(xAxis);
+
+      const yAxis = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      yAxis.setAttribute("x1", margin.left);
+      yAxis.setAttribute("y1", margin.top);
+      yAxis.setAttribute("x2", margin.left);
+      yAxis.setAttribute("y2", height - margin.bottom + 10);
+      yAxis.setAttribute("stroke", "#a8b1a6");
+      yAxis.setAttribute("stroke-width", "1");
+      svg.append(yAxis);
+
+      /* Hover overlay: transparent rect across full chart area. */
+      const hoverRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      hoverRect.setAttribute("x", margin.left);
+      hoverRect.setAttribute("y", margin.top);
+      hoverRect.setAttribute("width", plotWidth);
+      hoverRect.setAttribute("height", plotHeight);
+      hoverRect.setAttribute("fill", "transparent");
+      hoverRect.setAttribute("cursor", "crosshair");
+
+      let crosshair = null;
+      let tooltip = null;
+
+      const showHover = (x, pointIdx) => {
+        /* Remove old crosshair/tooltip. */
+        if (crosshair) crosshair.remove();
+        if (tooltip) tooltip.remove();
+
+        const p = series.points[pointIdx];
+        const pX = xScale(p.t);
+        const pY = yScale(p.concurrency);
+
+        /* Draw crosshair. */
+        crosshair = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const vline = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        vline.setAttribute("x1", pX);
+        vline.setAttribute("y1", margin.top);
+        vline.setAttribute("x2", pX);
+        vline.setAttribute("y2", height - margin.bottom + 10);
+        vline.setAttribute("stroke", "#2a78d6");
+        vline.setAttribute("stroke-width", "1");
+        vline.setAttribute("opacity", "0.5");
+        crosshair.append(vline);
+        svg.append(crosshair);
+
+        /* Tooltip. */
+        tooltip = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const tooltipBg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        tooltipBg.setAttribute("rx", "4");
+        tooltipBg.setAttribute("fill", "#1d2b23");
+        tooltipBg.setAttribute("fill-opacity", "0.9");
+
+        const tooltipText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        const timeStr = ((p.t) / 1000).toFixed(2);
+        const concStr = String(p.concurrency);
+        tooltipText.setAttribute("x", 8);
+        tooltipText.setAttribute("y", 14);
+        tooltipText.setAttribute("font-size", "12");
+        tooltipText.setAttribute("fill", "#fff");
+        tooltipText.setAttribute("font-variant-numeric", "tabular-nums");
+        tooltipText.textContent = `${timeStr} s — ${concStr} concurrent`;
+
+        tooltip.append(tooltipBg, tooltipText);
+
+        /* Measure text to size bg. */
+        const bbox = tooltipText.getBBox();
+        tooltipBg.setAttribute("x", bbox.x - 4);
+        tooltipBg.setAttribute("y", bbox.y - 2);
+        tooltipBg.setAttribute("width", bbox.width + 8);
+        tooltipBg.setAttribute("height", bbox.height + 4);
+
+        /* Position tooltip. */
+        let tooltipX = pX + 12;
+        let tooltipY = pY - 12;
+        if (tooltipX + 120 > width) tooltipX = pX - 120 - 12;
+        if (tooltipY < margin.top) tooltipY = pY + 12;
+
+        tooltip.setAttribute("transform", `translate(${tooltipX} ${tooltipY})`);
+        svg.append(tooltip);
+      };
+
+      const hideHover = () => {
+        if (crosshair) crosshair.remove();
+        if (tooltip) tooltip.remove();
+        crosshair = null;
+        tooltip = null;
+      };
+
+      hoverRect.addEventListener("mousemove", (e) => {
+        /* The SVG is laid out at 100% width, so screen pixels must be scaled
+           back into viewBox units before they mean anything on the axes. */
+        const rect = svg.getBoundingClientRect();
+        const mouseX = (e.clientX - rect.left) * (width / rect.width);
+        const t = (mouseX - margin.left) / plotWidth * timeSpan;
+
+        /* Binary search for nearest point. */
+        let lo = 0, hi = series.points.length - 1;
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          if (series.points[mid].t < t) lo = mid + 1;
+          else hi = mid;
+        }
+        const idx = Math.max(0, Math.min(lo, series.points.length - 1));
+        showHover(mouseX, idx);
+      });
+
+      hoverRect.addEventListener("mouseleave", hideHover);
+
+      svg.append(hoverRect);
+      chartContainer.innerHTML = '';
+      chartContainer.append(svg);
+
+      /* Render table. */
+      chartDataTable.innerHTML = '';
+      const p95 = successfulDurations.length > 0 ? percentile(successfulDurations, 95) : 0;
+      for (const p of series.points) {
+        const tr = document.createElement("tr");
+        const tdTime = document.createElement("td");
+        const tdConcurrency = document.createElement("td");
+        const tdP95 = document.createElement("td");
+        tdTime.textContent = `${(p.t / 1000).toFixed(2)} s`;
+        tdConcurrency.textContent = String(p.concurrency);
+        tdP95.textContent = `${p95.toFixed(1)} ms`;
+        tr.append(tdTime, tdConcurrency, tdP95);
+        chartDataTable.append(tr);
+      }
+
+      /* Render legend. */
+      chartLegend.innerHTML = '';
+      const legendItem1 = document.createElement("div");
+      legendItem1.className = "legend-item";
+      const color1 = document.createElement("div");
+      color1.className = "legend-color";
+      color1.style.backgroundColor = "#2a78d6";
+      legendItem1.append(color1);
+      const label1 = document.createElement("span");
+      label1.textContent = "Concurrent invocations";
+      legendItem1.append(label1);
+      chartLegend.append(legendItem1);
+
+      const legendItem2 = document.createElement("div");
+      legendItem2.className = "legend-item";
+      const color2 = document.createElement("div");
+      color2.className = "legend-color";
+      color2.style.backgroundColor = "#eb6834";
+      legendItem2.append(color2);
+      const label2 = document.createElement("span");
+      label2.textContent = "Cold start";
+      legendItem2.append(label2);
+      chartLegend.append(legendItem2);
+    }
+
+    /* Coalesce redraws into one frame: a burst of 50 would otherwise rebuild the
+       whole SVG 50 times. This is batching, not animation, so it applies
+       regardless of the reduced-motion preference. */
+    function scheduleRedraw() {
+      if (redrawScheduled) return;
+      redrawScheduled = true;
+      requestAnimationFrame(() => {
+        redrawScheduled = false;
+        renderChart();
+      });
+    }
+
+    function readForm() {
+      const customerName = document.querySelector("#customer-name").value.trim();
+      if (!/^[\x20-\x7E]{1,80}$/.test(customerName)) {
+        throw new Error("Use a customer name of 1–80 standard English characters.");
+      }
+
+      const itemInputs = [
+        ["consultation", document.querySelector("#consultation-quantity")],
+        ["analysis", document.querySelector("#analysis-quantity")],
+      ];
+      const items = [];
+      for (const [sku, input] of itemInputs) {
+        const quantity = Number(input.value);
+        if (!Number.isInteger(quantity) || quantity < 0 || quantity > 100) {
+          throw new Error("Quantities must be whole numbers from 0 to 100.");
+        }
+        if (quantity > 0) items.push({ sku, quantity });
+      }
+      if (items.length === 0) throw new Error("Add at least one service to the invoice.");
+
+      return { customerName, items };
+    }
+
+    function newPayload({ customerName, items }) {
+      return {
+        invoice_id: `INV-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`,
+        issue_date: issueDate.value,
+        customer_name: customerName,
+        items,
+      };
+    }
+
+    function pdfBlobUrl(base64) {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    }
+
+    function addRun({ meta, filename, pdfBase64, roundTripMs, error, startMs, endMs }) {
+      totalRuns += 1;
+      const row = document.createElement("div");
+      row.className = "run";
+
+      const stripe = document.createElement("div");
+      stripe.className = "run-stripe";
+      const main = document.createElement("div");
+      main.className = "run-main";
+      const line = document.createElement("div");
+      line.className = "run-line";
+      const badge = document.createElement("span");
+      const instance = document.createElement("span");
+      instance.className = "run-instance";
+      const detail = document.createElement("div");
+      detail.className = "run-detail";
+
+      if (error) {
+        row.style.setProperty("--instance-color", "#c8b98a");
+        badge.className = "badge badge-fail";
+        badge.textContent = "Failed";
+        instance.textContent = "—";
+        detail.textContent = error;
+      } else {
+        /* Only successful runs are tracked in spans for the chart. */
+        if (chartEpoch === null) chartEpoch = startMs;
+        spans.push({
+          startMs: startMs - chartEpoch,
+          endMs: endMs - chartEpoch,
+          cold: meta.cold_start,
+          instanceId: meta.instance_id,
+        });
+
+        /* Calculate and accumulate cost. */
+        const totalMs = (meta.cold_start ? meta.init_ms : 0) + meta.duration_ms;
+        const computeCost = totalMs * MEMORY_GB * PRICE_PER_MS_GB;
+        const runCost = computeCost + PRICE_PER_INVOCATION;
+        totalCost += runCost;
+
+        /* Track duration for p95 calculation. */
+        successfulDurations.push(meta.duration_ms);
+
+        /* Track throttles. */
+        if (meta.throttled) throttleCount += 1;
+
+        if (meta.cold_start) coldRuns += 1;
+        row.style.setProperty("--instance-color", instanceColour(meta.instance_id));
+        badge.className = meta.cold_start ? "badge badge-cold" : "badge badge-warm";
+        badge.textContent = meta.cold_start ? "Cold" : "Warm";
+        instance.textContent = meta.instance_id;
+        detail.innerHTML = meta.cold_start
+          ? `init <b>${meta.init_ms} ms</b> · work <b>${meta.duration_ms} ms</b> · round trip ${roundTripMs} ms`
+          : `work <b>${meta.duration_ms} ms</b> · round trip ${roundTripMs} ms · reuse #${meta.invocations}`;
+
+        scheduleRedraw();
+      }
+
+      line.append(badge, instance);
+      main.append(line, detail);
+      row.append(stripe, main);
+
+      if (!error && pdfBase64) {
+        const link = document.createElement("a");
+        link.className = "run-link";
+        link.href = pdfBlobUrl(pdfBase64);
+        link.download = filename;
+        link.textContent = "PDF";
+        row.append(link);
+      }
+
+      runs.prepend(row);
+      tally.total.textContent = totalRuns;
+      tally.instances.textContent = seenInstances.size;
+      tally.cold.textContent = coldRuns;
+      tally.cost.textContent = `$${totalCost.toFixed(4)}`;
+
+      /* Update throttles display. */
+      const tallyContainer = document.querySelector(".tally");
+      let throttleItem = document.querySelector("#tally-throttle-item");
+      if (throttleCount > 0) {
+        if (!throttleItem) {
+          throttleItem = document.createElement("div");
+          throttleItem.id = "tally-throttle-item";
+          throttleItem.className = "tally-item";
+          const value = document.createElement("div");
+          value.className = "tally-value tally-throttled";
+          value.id = "tally-throttles";
+          value.textContent = String(throttleCount);
+          const label = document.createElement("div");
+          label.className = "tally-label";
+          label.textContent = "Throttles";
+          throttleItem.append(value, label);
+          tallyContainer.append(throttleItem);
+        } else {
+          document.querySelector("#tally-throttles").textContent = String(throttleCount);
+        }
+      } else if (throttleItem) {
+        throttleItem.remove();
+      }
+    }
+
+    async function generateOnce(payload) {
+      const startMs = performance.now();
+      try {
+        const response = await fetch("/api/invoices", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const endMs = performance.now();
+        const result = await response.json();
+        if (!response.ok || result.ok !== true) {
+          throw new Error(result.error || "Invoice generation failed.");
+        }
+        addRun({
+          meta: result.meta,
+          filename: result.filename,
+          pdfBase64: result.pdf_base64,
+          roundTripMs: Math.round(endMs - startMs),
+          startMs,
+          endMs,
+        });
+        return result;
+      } catch (error) {
+        addRun({ error: error instanceof Error ? error.message : "Invoice generation failed." });
+        throw error;
+      }
+    }
+
+    function setBusy(busy, label) {
+      submitButton.disabled = busy;
+      burstButton.disabled = busy;
+      submitLabel.textContent = busy ? label : "Generate PDF with Lambda";
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      status.dataset.kind = "";
+
+      let fields;
+      try {
+        fields = readForm();
+      } catch (error) {
+        status.dataset.kind = "error";
+        status.textContent = error.message;
+        return;
+      }
+
+      setBusy(true, "Generating in Lambda…");
+      status.textContent = "Waiting for the Lambda function to create your PDF…";
+      try {
+        const result = await generateOnce(newPayload(fields));
+        status.dataset.kind = "success";
+        status.textContent = result.meta.cold_start
+          ? `Cold start: AWS created environment ${result.meta.instance_id} in ${result.meta.init_ms} ms.`
+          : `Warm: environment ${result.meta.instance_id} was reused (invocation #${result.meta.invocations}).`;
+      } catch (error) {
+        status.dataset.kind = "error";
+        status.textContent = error instanceof Error ? error.message : "Invoice generation failed.";
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    burstButton.addEventListener("click", async () => {
+      status.dataset.kind = "";
+
+      let fields;
+      try {
+        fields = readForm();
+      } catch (error) {
+        status.dataset.kind = "error";
+        status.textContent = error.message;
+        return;
+      }
+
+      /* Read selected burst size from radio buttons. */
+      const selectedBurst = document.querySelector('input[name="burst-size"]:checked');
+      const burstSize = selectedBurst ? parseInt(selectedBurst.value, 10) : 10;
+
+      setBusy(true, "Bursting…");
+      status.textContent = `Sending ${burstSize} invocations at once…`;
+      const before = seenInstances.size;
+      const results = await Promise.allSettled(
+        Array.from({ length: burstSize }, () => generateOnce(newPayload(fields)))
+      );
+      const failed = results.filter((item) => item.status === "rejected").length;
+      const created = seenInstances.size - before;
+
+      status.dataset.kind = failed ? "error" : "success";
+      status.textContent = failed
+        ? `${burstSize - failed} of ${burstSize} succeeded; ${created} new environment(s).`
+        : `${burstSize} parallel invocations served by ${seenInstances.size} environment(s); ${created} created just now.`;
+      setBusy(false);
+    });
+  </script>
+</body>
+</html>
