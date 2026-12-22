@@ -1,50 +1,50 @@
-# AWS Lambda: generátor PDF faktúr
+# AWS Lambda: PDF Invoice Generator
 
-Samostatná ukážka pre univerzitný projekt: lokálny klient zavolá AWS Lambda, funkcia overí fiktívne fakturačné údaje, vypočíta sumy a vráti jednostranové PDF. Klient uloží PDF do `output/`. Súbežné volania a ich čas trvania sa dajú sledovať v CloudWatch.
+Standalone demo for a university project: a local client invokes an AWS Lambda function, the function validates fictitious invoice data, calculates totals, and returns a single-page PDF. The client saves the PDF to `output/`. Concurrent invocations and their durations can be tracked in CloudWatch.
 
-Ukážka je postavená na príbehu fiktívnej firmy, ktorá fakturuje nárazovo: jedenásť mesiacov v roku takmer ticho, na konci účtovného obdobia stovky faktúr naraz. Presne na tomto profile záťaže sa dajú ukázať dve vlastnosti serverless modelu, a každej z nich zodpovedá jedno demo:
+The demo is built around the story of a fictitious company that invoices in bursts: eleven months of near silence, then hundreds of invoices at once at the end of the accounting period. This load profile highlights two properties of the serverless model, and each property has its own demo:
 
-| Demo | Otázka | Čo spustiť |
+| Demo | Question | What to run |
 |---|---|---|
-| **A — studený a teplý štart** | Čo stojí to, že server medzi faktúrami neexistuje? | `web_server.py` a stránka v prehliadači |
-| **B — správanie pri špičke** | Čo sa stane, keď príde 200 faktúr naraz? | `loadtest.py` proti Lambde a proti `baseline/` |
+| **A — cold and warm start** | What does it cost that the server does not exist between invoices? | `web_server.py` and the browser page |
+| **B — burst behavior** | What happens when 200 invoices arrive at once? | `loadtest.py` against Lambda and against `baseline/` |
 
-Obe demá merajú **ten istý kód**. Funkcia `src/invoice.py` beží aj v Lambde, aj v klasickom serveri v `baseline/`, takže každý rozdiel v číslach vychádza z modelu behu, nie z aplikačnej logiky.
+Both demos measure **the same code**. The function `src/invoice.py` runs both in Lambda and in the classic server in `baseline/`, so any difference in numbers comes from the execution model, not from application logic.
 
-## Ako je ukážka poskladaná
+## How the demo is structured
 
-| Súbor | Úloha |
+| File | Role |
 |---|---|
-| `src/invoice.py` | Validácia, výpočet DPH a vykreslenie PDF. Žiadne závislosti. |
-| `src/handler.py` | Lambda handler. K faktúre pridáva telemetriu vykonávacieho prostredia (`meta`). |
-| `main.py` | Lokálny klient: `invoke_invoice`, vytvorenie boto3 klienta, hromadné generovanie. |
-| `web_server.py`, `web/index.html` | Demo A: stránka, ktorá farebne odlišuje jednotlivé vykonávacie prostredia. |
-| `baseline/server.py`, `baseline/Dockerfile` | Demo B: klasický vždy bežiaci server s rovnakou logikou. |
-| `loadtest.py` | Demo B: burst, percentily, histogram latencií a CSV. |
-| `template.yaml` | Funkcia, log group, IAM rola a CloudWatch dashboard. |
+| `src/invoice.py` | Validation, VAT calculation, and PDF rendering. No dependencies. |
+| `src/handler.py` | Lambda handler. Adds execution-environment telemetry (`meta`) to the invoice. |
+| `main.py` | Local client: `invoke_invoice`, boto3 client creation, bulk generation. |
+| `web_server.py`, `web/index.html` | Demo A: page that highlights individual execution environments with colors. |
+| `baseline/server.py`, `baseline/Dockerfile` | Demo B: classic always-on server with the same logic. |
+| `loadtest.py` | Demo B: burst, percentiles, latency histogram, and CSV. |
+| `template.yaml` | Function, log group, IAM role, and CloudWatch dashboard. |
 
-### Telemetria `meta`
+### Telemetry `meta`
 
-Každá odpoveď funkcie obsahuje blok `meta`, bez ktorého by demá neboli viditeľné:
+Every function response contains a `meta` block, without which the demos would not be visible:
 
-| Pole | Význam |
+| Field | Meaning |
 |---|---|
-| `instance_id` | Náhodné ID vytvorené pri inicializácii prostredia. Rovnaká hodnota = to isté prostredie obslúžilo obe volania. |
-| `cold_start` | `true` iba pri prvom volaní v danom prostredí. |
-| `init_ms` | Čas od importu modulu po vstup do handlera. Smerodajnú hodnotu uvádza `Init Duration` v CloudWatch logu; `init_ms` je tá časť, ktorú vie zmerať náš vlastný kód. |
-| `duration_ms` | Čas spracovania faktúry. |
-| `invocations` | Koľkokrát toto prostredie už odpovedalo. |
+| `instance_id` | Random ID created during environment initialization. Same value = the same environment served both invocations. |
+| `cold_start` | `true` only on the first invocation in a given environment. |
+| `init_ms` | Time from module import to handler entry. The authoritative value is `Init Duration` in the CloudWatch log; `init_ms` is the portion our own code can measure. |
+| `duration_ms` | Invoice processing time. |
+| `invocations` | How many times this environment has already responded. |
 
-Voliteľné pole požiadavky `simulate_io_ms` (0 až 5000) zastupuje volanie ERP alebo platobnej brány, ktoré by skutočná fakturačná služba robila. Predvolene je nula, takže demo A meria iba cold start. Demo B ho nastaví na 200 ms, aby bolo vidieť, ako sa requesty radia do frontu.
+The optional request field `simulate_io_ms` (0 to 5000) stands in for an ERP or payment-gateway call that a real invoicing service would make. The default is zero, so demo A measures only the cold start. Demo B sets it to 200 ms to show how requests queue.
 
-Funkcia nemá webový backend, databázu ani závislosti tretích strán. PDF vytvára štandardná knižnica Pythonu. Docker nie je potrebný na `sam build` ani na nasadenie tejto ukážky; nepoužívajte prepínač `--use-container`. Docker potrebujete iba na porovnávací server v deme B, a aj ten sa dá spustiť priamo cez `python baseline/server.py`. Boto3 sa inštaluje iba pre lokálneho klienta. SAM môže pri nasadení uložiť balíček do S3, ale S3 nie je súčasťou behu aplikácie. [Zostavenie v SAM](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-sam-cli-using-build.html), [nasadenie v SAM](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/deploying-options.html)
+The function has no web backend, database, or third-party dependencies. PDF is created with the Python standard library. Docker is not required for `sam build` or deploying this demo; do not use the `--use-container` flag. Docker is only needed for the comparison server in demo B, and even that can be run directly via `python baseline/server.py`. Boto3 is installed only for the local client. SAM may store the deployment package in S3 during deployment, but S3 is not part of the application runtime. [Build with SAM](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-sam-cli-using-build.html), [deploy with SAM](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/deploying-options.html)
 
-## Prerekvizity
+## Prerequisites
 
-- AWS účet a nakonfigurované prihlasovacie údaje pre región `eu-north-1`.
-- AWS SAM CLI a Python 3.14 na lokálnom počítači.
-- Na nasadenie oprávnenia pre CloudFormation, Lambda, IAM, CloudWatch a artefakty SAM v S3. Pri `sam deploy --guided` potvrďte vytvorenie IAM roly zo šablóny.
-- Na samotné spustenie klienta stačí oprávnenie `lambda:InvokeFunction` obmedzené na funkciu `invoice-pdf-generator`. V príklade nahraďte `<ACCOUNT_ID>` číslom svojho AWS účtu:
+- AWS account and configured credentials for region `eu-north-1`.
+- AWS SAM CLI and Python 3.14 on the local machine.
+- For deployment, permissions for CloudFormation, Lambda, IAM, CloudWatch, and SAM artifacts in S3. With `sam deploy --guided`, confirm creation of the IAM role from the template.
+- To run the client alone, permission `lambda:InvokeFunction` scoped to function `invoice-pdf-generator` is enough. In the example replace `<ACCOUNT_ID>` with your AWS account number:
 
 ```json
 {
@@ -57,11 +57,11 @@ Funkcia nemá webový backend, databázu ani závislosti tretích strán. PDF vy
 }
 ```
 
-[Oprávnenia Lambda API](https://docs.aws.amazon.com/lambda/latest/dg/lambda-api-permissions-ref.html) vysvetľujú obmedzenie akcie na ARN funkcie. Používajte iba fiktívne zákaznícke údaje; tento PDF výstup nie je právne použiteľná faktúra.
+[Lambda API permissions](https://docs.aws.amazon.com/lambda/latest/dg/lambda-api-permissions-ref.html) explain scoping the action to the function ARN. Use only fictitious customer data; this PDF output is not a legally valid invoice.
 
-## Nasadenie
+## Deployment
 
-Z koreňa repozitára prejdite do samostatného adresára ukážky:
+From the repository root, switch to the standalone demo directory:
 
 ```sh
 cd aws_invoice
@@ -70,11 +70,11 @@ sam build
 sam deploy --guided --region eu-north-1
 ```
 
-Pri prvom nasadení zadajte názov stacku `invoice-pdf-demo`, región `eu-north-1`, povoľte vytvorenie IAM roly a uložte nastavenia SAM. Po dokončení má stack obsahovať funkciu `invoice-pdf-generator`, log group `/aws/lambda/invoice-pdf-generator` s retenciou sedem dní a dashboard `invoice-pdf-demo-invoice-pdf`. [Postup nasadenia SAM](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-deploy.html)
+On first deployment, enter stack name `invoice-pdf-demo`, region `eu-north-1`, allow creation of the IAM role, and save the SAM settings. When finished, the stack should contain function `invoice-pdf-generator`, log group `/aws/lambda/invoice-pdf-generator` with seven-day retention, and dashboard `invoice-pdf-demo-invoice-pdf`. [SAM deployment procedure](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-deploy.html)
 
-## Spustenie jedného PDF
+## Running a single PDF
 
-Z adresára `aws_invoice/` pripravte lokálne prostredie a spustite klienta:
+From the `aws_invoice/` directory, prepare the local environment and run the client:
 
 ```sh
 python3.14 -m venv .venv
@@ -82,33 +82,33 @@ python3.14 -m venv .venv
 AWS_DEFAULT_REGION=eu-north-1 .venv/bin/python main.py
 ```
 
-Klient odošle fiktívnu faktúru s dvoma konzultáciami a jednou analýzou. Vypíše cestu k súboru `output/invoice-<ID>.pdf`; PDF otvorte v prehliadači a skontrolujte celkovú sumu **EUR 133.71**. Iné meno funkcie sa dá nastaviť cez `INVOICE_LAMBDA_NAME`; predvolená hodnota je `invoice-pdf-generator`.
+The client sends a fictitious invoice with two consultations and one analysis. It prints the path to `output/invoice-<ID>.pdf`; open the PDF in a browser and verify the total **EUR 133.71**. A different function name can be set via `INVOICE_LAMBDA_NAME`; the default is `invoice-pdf-generator`.
 
-## Demo A: studený a teplý štart
+## Demo A: cold and warm start
 
-Na spustenie webovej ukážky použite rovnaké virtuálne prostredie a AWS prihlasovacie údaje ako pri lokálnom klientovi:
+To run the web demo, use the same virtual environment and AWS credentials as for the local client:
 
 ```sh
 AWS_DEFAULT_REGION=eu-north-1 .venv/bin/python web_server.py
 ```
 
-Otvorte `http://127.0.0.1:8000`, zadajte fiktívne meno zákazníka a počty služieb a stlačte **Generate PDF with Lambda**.
+Open `http://127.0.0.1:8000`, enter a fictitious customer name and service counts, and click **Generate PDF with Lambda**.
 
-Pod formulárom pribudne riadok za každé volanie. **Farebný prúžok vľavo označuje vykonávacie prostredie**, ktoré faktúru vytvorilo:
+Below the form a row is added for each invocation. **The colored bar on the left marks the execution environment** that created the invoice:
 
-- červený odznak **Cold** znamená, že prostredie muselo vzniknúť; riadok ukazuje `init_ms`,
-- zelený odznak **Warm** znamená, že AWS použil existujúce prostredie, a uvádza, koľkýkrát už odpovedalo,
-- **rovnaká farba = ten istý kontajner.** Keď sa po pauze objaví nová farba, AWS predchádzajúce prostredie zahodil.
+- red badge **Cold** means the environment had to be created; the row shows `init_ms`,
+- green badge **Warm** means AWS reused an existing environment and shows how many times it has already responded,
+- **same color = same container.** When a new color appears after a pause, AWS has discarded the previous environment.
 
-Tlačidlo **Burst** odošle zvolený počet volaní naraz; vedľa neho sa dá prepnúť veľkosť **10, 25 alebo 50**. V zozname sa objaví niekoľko rôznych farieb súčasne, pretože jedno prostredie obsluhuje vždy len jednu požiadavku. Počítadlo **Environments** v hlavičke je priamym dôkazom horizontálneho škálovania.
+The **Burst** button sends the selected number of invocations at once; next to it you can switch size to **10, 25 or 50**. Several different colors appear in the list at the same time because one environment serves only one request at a time. The **Environments** counter in the header is direct evidence of horizontal scaling.
 
-Nad zoznamom volaní je **graf súbežných vykonávaní v čase**. Po stlačení Burst krivka vyskočí z nuly — toľko volaní bežalo v danom okamihu súčasne, a nikto to nenakonfiguroval. Veľké číslo v záhlaví grafu je špička, teda najvyššia nameraná súbežnosť. Keď burst doznie, krivka sa vráti na nulu: to je *scale to zero*, stav, v ktorom nebeží nič a neplatí sa nič. Oranžové značky pod osou označujú studené štarty, takže je vidieť aj to, koľko prostredí muselo pre danú špičku vzniknúť od nuly. Najväčší kontrast dá veľkosť 50 spustená hneď po vynútenom studenom štarte; druhý beh tej istej veľkosti už bude mať značiek podstatne menej.
+Above the invocation list is a **concurrent executions over time chart**. After pressing Burst, the curve jumps from zero — that many invocations ran at that moment concurrently, with no manual configuration. The large number in the chart header is the peak, i.e. the highest measured concurrency. When the burst fades, the curve returns to zero: this is *scale to zero*, a state where nothing runs and nothing is billed. Orange marks below the axis denote cold starts, so you can see how many environments had to be created from scratch for that peak. The strongest contrast comes from size 50 run right after a forced cold start; a second run of the same size will have significantly fewer marks.
 
-Os X grafu meria **čas odozvy z prehliadača**, nie `Duration` Lambdy. Krivka je preto o niečo širšia než metrika `ConcurrentExecutions` v CloudWatch, pretože zahŕňa aj lokálny server a sieť. Tvar špičky je rovnaký a práve ten je pointou; absolútnu šírku berte z CloudWatch.
+The X axis of the chart measures **browser-observed response time**, not Lambda `Duration`. The curve is therefore slightly wider than the `ConcurrentExecutions` metric in CloudWatch because it includes the local server and network. The shape of the peak is the same and that is the point; take the absolute width from CloudWatch.
 
-### Vynútenie studeného štartu pred prezentáciou
+### Forcing a cold start before a presentation
 
-AWS negarantuje, kedy teplé prostredie zahodí, takže cold start sa nedá vyvolať čakaním. Spoľahlivý spôsob je zmeniť konfiguráciu funkcie — tým sa všetky existujúce prostredia zahodia a ďalšie volanie je zaručene studené:
+AWS does not guarantee when a warm environment will be discarded, so a cold start cannot be triggered by waiting. The reliable way is to change the function configuration — this discards all existing environments and the next invocation is guaranteed to be cold:
 
 ```sh
 aws lambda update-function-configuration \
@@ -117,20 +117,20 @@ aws lambda update-function-configuration \
   --environment "Variables={COLD_START_EPOCH=$(date +%s)}"
 ```
 
-Pred ďalším volaním počkajte, kým sa konfigurácia prejaví:
+Before the next invocation, wait for the configuration to take effect:
 
 ```sh
 aws lambda wait function-updated-v2 \
   --function-name invoice-pdf-generator --region eu-north-1
 ```
 
-Rovnakú premennú vie nastaviť aj parameter `ColdStartEpoch` v šablóne, ak uprednostníte `sam deploy`.
+The same variable can also be set via the `ColdStartEpoch` parameter in the template if you prefer `sam deploy`.
 
-Lokálny Python server podáva stránku a používa boto3 na volanie Lambda funkcie. AWS prihlasovacie údaje zostávajú na vašom počítači a neposielajú sa do prehliadača. PDF cestuje v JSON odpovedi ako Base64, aby stránka vedela zobraziť telemetriu vedľa odkazu na stiahnutie. Táto ukážka nepridáva API Gateway, Function URL, S3 ani ďalšie AWS zdroje. Server zastavíte pomocou **Ctrl+C**.
+The local Python server serves the page and uses boto3 to invoke the Lambda function. AWS credentials stay on your machine and are not sent to the browser. The PDF travels in the JSON response as Base64 so the page can display telemetry next to the download link. This demo does not add API Gateway, Function URL, S3, or other AWS resources. Stop the server with **Ctrl+C**.
 
-### Smoke check — overenie po nasadení
+### Smoke check — verification after deployment
 
-Neplatný vstup overíte priamym synchrónnym volaním tej istej funkcie z `aws_invoice/`. Neznáme SKU má vrátiť `ok: false` a `error.code: invalid_invoice`:
+Verify invalid input with a direct synchronous invocation of the same function from `aws_invoice/`. An unknown SKU should return `ok: false` and `error.code: invalid_invoice`:
 
 ```sh
 .venv/bin/python - <<'PY'
@@ -156,46 +156,46 @@ assert result == {"ok": False, "error": {"code": "invalid_invoice"}}
 PY
 ```
 
-Táto očakávaná validačná odpoveď nezvyšuje metriku Lambda `Errors`, pretože handler chybu spracoval. Metrika `Invocations` započíta aj toto volanie.
+This expected validation response does not increase the Lambda `Errors` metric because the handler handled the error. The `Invocations` metric counts this invocation as well.
 
-## Demo B: správanie pri špičke
+## Demo B: burst behavior
 
-Demo porovná dva spôsoby nasadenia **tej istej fakturačnej logiky**. Najprv klasický vždy bežiaci server, potom Lambda. Obe dostanú rovnaký počet požiadaviek, rovnakú súbežnosť a rovnaký simulovaný čas ERP volania.
+The demo compares two deployment modes for **the same invoicing logic**. First the classic always-on server, then Lambda. Both receive the same number of requests, the same concurrency, and the same simulated ERP call time.
 
-### 1. Klasický server
+### 1. Classic server
 
-Obraz sa zostavuje z adresára `aws_invoice/`, aby bol v kontexte aj `src/invoice.py`:
+The image is built from the `aws_invoice/` directory so that `src/invoice.py` is in context:
 
 ```sh
 docker build -f baseline/Dockerfile -t classic-invoice-server .
 docker run --rm -p 8080:8080 classic-invoice-server
 ```
 
-V druhom termináli spustite burst:
+In a second terminal, run the burst:
 
 ```sh
 .venv/bin/python loadtest.py --target http \
   --requests 200 --concurrency 100 --simulate-io-ms 200
 ```
 
-Očakávaný výsledok: priepustnosť sa zastaví približne na piatich požiadavkách za sekundu (jedno 200 ms volanie za druhým), histogram latencií má tvar rovnomerne stúpajúceho frontu a `unique instances` je **1**. Pri predvolenom časovom limite desať sekúnd časť požiadaviek skončí ako `timeout` — to je presne ten moment, keď by zákazník videl chybu.
+Expected result: throughput stalls at about five requests per second (one 200 ms call after another), the latency histogram is a steadily rising queue, and `unique instances` is **1**. With the default ten-second timeout, some requests end as `timeout` — exactly when a customer would see an error.
 
-Server nie je zámerne spomalený. Je to jeden proces, ktorý spracúva jednu požiadavku naraz, teda presne to, ako sa malá služba zvyčajne nasadí ako prvá. Viac workerov by strop posunulo, ale nezrušilo; stále platí veľkosť zvoleného stroja.
+The server is not intentionally slowed down. It is a single process handling one request at a time, exactly how a small service is typically deployed first. More workers would shift the ceiling but not remove it; the chosen machine size still applies.
 
-### 2. Tá istá práca na Lambde
+### 2. Same work on Lambda
 
 ```sh
 AWS_DEFAULT_REGION=eu-north-1 .venv/bin/python loadtest.py --target lambda \
   --requests 200 --concurrency 100 --simulate-io-ms 200
 ```
 
-Očakávaný výsledok: žiadne timeouty, p99 pod sekundu a `unique instances` v desiatkach — každé prostredie obslúžilo jednu alebo dve požiadavky. Oba behy zapíšu CSV do `results/`, takže čísla sa dajú vložiť do prezentácie.
+Expected result: no timeouts, p99 under a second, and `unique instances` in the dozens — each environment served one or two requests. Both runs write CSV to `results/`, so numbers can be pasted into a presentation.
 
-Nástroj používa boto3 klienta s poolom nastaveným podľa `--concurrency` a s **vypnutým opakovaním volaní**. Predvolený pool má desať spojení, takže bez tejto úpravy by sa burst zaradil do frontu už v klientovi a meranie by hovorilo o boto3, nie o Lambde. Vypnuté opakovanie zaručí, že zahltené volania zostanú v štatistike viditeľné namiesto toho, aby ich klient potichu zopakoval do úspechu.
+The tool uses a boto3 client with a pool sized according to `--concurrency` and with **retries disabled**. The default pool has ten connections, so without this adjustment the burst would queue in the client and the measurement would reflect boto3, not Lambda. Disabled retries ensure throttled calls remain visible in statistics instead of being silently retried to success.
 
-### 3. Druhá strana: elasticita má strop
+### 3. The other side: elasticity has a ceiling
 
-Serverless nie je neobmedzený. Dočasne obmedzte súbežnosť funkcie a burst zopakujte:
+Serverless is not unlimited. Temporarily limit the function concurrency and repeat the burst:
 
 ```sh
 aws lambda put-function-concurrency \
@@ -206,30 +206,30 @@ AWS_DEFAULT_REGION=eu-north-1 .venv/bin/python loadtest.py --target lambda \
   --requests 200 --concurrency 100 --simulate-io-ms 200 --label lambda-throttled
 ```
 
-V zhrnutí pribudne nenulový riadok `throttled` a v CloudWatch vyskočí metrika `Throttles`. Limit potom zrušte:
+The summary gains a non-zero `throttled` row and the `Throttles` metric spikes in CloudWatch. Then remove the limit:
 
 ```sh
 aws lambda delete-function-concurrency \
   --function-name invoice-pdf-generator --region eu-north-1
 ```
 
-K tomu patrí aj obmedzenie, ktoré toto demo zámerne nemá: skutočná fakturačná služba by zapisovala do databázy a sto súbežných funkcií znamená sto pokusov o spojenie. Preto sa v praxi používa RDS Proxy alebo DynamoDB.
+Related is a limitation this demo intentionally does not have: a real invoicing service would write to a database and a hundred concurrent functions means a hundred connection attempts. This is why RDS Proxy or DynamoDB is used in practice.
 
-### Jednoduché hromadné volanie
+### Simple bulk invocation
 
-Ak chcete iba vygenerovať viac PDF súborov bez merania, poslúži pôvodný klient:
+If you just want to generate multiple PDF files without measuring, the original client will do:
 
 ```sh
 AWS_DEFAULT_REGION=eu-north-1 .venv/bin/python main.py --count 10 --parallel 5
 ```
 
-Každé volanie dostane jedinečné ID a vlastný súbor v `output/`. `--parallel 5` je limit klienta; nameraná `ConcurrentExecutions` môže byť nižšia, keď sa krátke volania stihnú dokončiť pred ďalšími.
+Each invocation gets a unique ID and its own file in `output/`. `--parallel 5` is the client limit; measured `ConcurrentExecutions` may be lower when short invocations finish before the next ones.
 
 ## CloudWatch
 
-V konzole AWS otvorte **CloudWatch → Logs → Log groups → `/aws/lambda/invoice-pdf-generator`**. Skontrolujte **Retention: 7 days** a udalosti s `request_id`, `invoice_id`, `item_count`, `outcome`, `instance_id` a `cold_start`. Pri neplatnom vstupe má byť `outcome=invalid_invoice`.
+In the AWS console open **CloudWatch → Logs → Log groups → `/aws/lambda/invoice-pdf-generator`**. Check **Retention: 7 days** and events with `request_id`, `invoice_id`, `item_count`, `outcome`, `instance_id`, and `cold_start`. For invalid input, `outcome=invalid_invoice` should appear.
 
-Pri studenom štarte vypíše runtime navyše riadok `REPORT` s poľom **`Init Duration`**. To je smerodajná cena vytvorenia prostredia; `init_ms` z našej telemetrie je iba jej časť, ktorú vie zmerať aplikačný kód. Studené štarty posledného burstu nájdete týmto dotazom v **Logs Insights**:
+On a cold start the runtime also prints a `REPORT` line with **`Init Duration`**. This is the authoritative cost of creating the environment; `init_ms` from our telemetry is only the part application code can measure. Find cold starts of the last burst with this query in **Logs Insights**:
 
 ```
 fields @timestamp, @initDuration, @duration
@@ -238,42 +238,42 @@ fields @timestamp, @initDuration, @duration
 | limit 20
 ```
 
-Potom otvorte **CloudWatch → Dashboards → `invoice-pdf-demo-invoice-pdf`**. Widgety čítajú metriky funkcie v regióne, v ktorom je stack nasadený (samotný dashboard je globálny). Sledujte tieto hodnoty pred spustením a po spustení dema:
+Then open **CloudWatch → Dashboards → `invoice-pdf-demo-invoice-pdf`**. Widgets read the function metrics in the region where the stack is deployed (the dashboard itself is global). Watch these values before and after running the demo:
 
-| Metrika | Čo ukazuje |
+| Metric | What it shows |
 |---|---|
-| `Invocations` | Počet volaní vrátane validačnej chyby. |
-| `Duration` | Priemer aj maximum. Maximum odhalí studené štarty, priemer ich v burste schová. |
-| `ConcurrentExecutions` | Najvyšší počet súčasne bežiacich vykonaní v intervale. Pri deme B je to krivka od nuly k desiatkam a späť na nulu. |
-| `Errors` | Nespracované chyby funkcie; pri bežnom deme sa očakáva nula. |
-| `Throttles` | Odmietnuté volania pre limity súbežnosti. Nula, kým zámerne neobmedzíte súbežnosť podľa kroku 3 dema B. |
+| `Invocations` | Number of invocations including validation error. |
+| `Duration` | Average and maximum. Maximum reveals cold starts; average hides them in a burst. |
+| `ConcurrentExecutions` | Highest number of concurrently running executions in the interval. For demo B this is a curve from zero to dozens and back to zero. |
+| `Errors` | Unhandled function errors; normally zero during the demo. |
+| `Throttles` | Rejected invocations due to concurrency limits. Zero unless you intentionally limit concurrency per step 3 of demo B. |
 
-Lambda odosiela metriky do CloudWatch v **jednominútových intervaloch**. Po burste počkajte na ďalší dátový bod a obnovte dashboard; nula sa v niektorých grafoch môže zobraziť ako chýbajúci bod. [Metriky Lambda v CloudWatch](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics.html), [logy Lambda](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html)
+Lambda sends metrics to CloudWatch in **one-minute intervals**. After a burst, wait for the next data point and refresh the dashboard; zero may appear as a missing point in some graphs. [Lambda metrics in CloudWatch](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics.html), [Lambda logs](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html)
 
-## Náklady
+## Costs
 
-Ukážka beží na bezplatnej úrovni AWS pre nové účty a mimo nej stojí centy za jedno predvedenie. Funkcia má 512 MB / 15 s, mimo burstu je súbežnosť nula.
+The demo runs within the AWS Free Tier for new accounts and otherwise costs cents per run. The function has 512 MB / 15 s; outside a burst concurrency is zero.
 
-Presné sadzby sa menia podľa regiónu — skontrolujte oficiálne cenníky pred nasadením:
+Exact rates vary by region — check official pricing before deploying:
 
-- **Lambda** — účtovaná za počet volaní a GB-sekundy; 200 volaní v deme B je rádovo centy.
-- **CloudWatch Logs** — účtovaný ingest a úložisko; log group má retenciu 7 dní a odstráni sa pri `sam delete`.
-- **CloudWatch Dashboard** — účtovaný mesačne, kým existuje stack.
-- **S3 artefakty SAM** — SAM bucket sa `sam delete` bez `--s3-bucket` neodstráni — skontrolujte ručne.
+- **Lambda** — billed for invocations and GB-seconds; 200 invocations in demo B is on the order of cents.
+- **CloudWatch Logs** — billed for ingestion and storage; log group has 7-day retention and is removed on `sam delete`.
+- **CloudWatch Dashboard** — billed monthly while the stack exists.
+- **SAM S3 artifacts** — SAM bucket is not removed by `sam delete` without `--s3-bucket` — check manually.
 
-Ceny overte v [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/) a [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/) pre región `eu-north-1`. Nasadzujte iba do vlastného účtu a po deme spustite `sam delete`. V repozitári nie sú reálne fakturačné údaje — PDF obsahuje iba fiktívnu ukážku s celkovou sumou EUR 133.71.
+Verify prices at [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/) and [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/) for region `eu-north-1`. Deploy only to your own account and run `sam delete` after the demo. The repository contains no real billing data — the PDF contains only a fictitious example with total EUR 133.71.
 
-## Upratanie po prezentácii
+## Cleanup after presentation
 
-Z adresára `aws_invoice/` odstráňte iba stack tejto ukážky:
+From the `aws_invoice/` directory, remove only this demo's stack:
 
 ```sh
 sam delete --stack-name invoice-pdf-demo --region eu-north-1
 ```
 
-SAM sa spýta na potvrdenie odstránenia stacku a jeho nasadzovacích artefaktov. Tento príkaz neodstráni S3 bucket SAM, pokiaľ nezadáte `--s3-bucket`. Spravovaný alebo zdieľaný bucket môžu používať aj iné stacky; neodstraňujte ho bez overenia. Samostatný bucket určený iba pre toto demo odstráňte až po potvrdení, že ho nič iné nepoužíva. [Príkaz `sam delete`](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-cli-command-reference-sam-delete.html)
+SAM will ask for confirmation to delete the stack and its deployment artifacts. This command does not delete the SAM S3 bucket unless you pass `--s3-bucket`. A managed or shared bucket may be used by other stacks; do not delete it without verification. A separate bucket dedicated to this demo should only be deleted after confirming nothing else uses it. [`sam delete` command](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-cli-command-reference-sam-delete.html)
 
-Existujúca Lambda `string-reversal` nie je súčasťou tohto stacku. Na kontrolu jej stavu pred ukážkou a po uprataní môžete použiť AWS CLI:
+The existing Lambda `string-reversal` is not part of this stack. To check its status before and after cleanup you can use the AWS CLI:
 
 ```sh
 aws lambda get-function-configuration \
@@ -282,4 +282,4 @@ aws lambda get-function-configuration \
   --query '{Arn:FunctionArn,CodeSha256:CodeSha256,LastModified:LastModified}'
 ```
 
-Koreňový `main.py` zostáva samostatným smoke testom funkcie `string-reversal`.
+The root `main.py` remains a standalone smoke test for the `string-reversal` function.
